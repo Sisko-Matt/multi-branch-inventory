@@ -1,0 +1,27 @@
+{% extends "inventory/base.html" %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Products</h2>
+    <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ Add Product</a>
+</div>
+<p class="text-muted small">This is the shared product catalog across all branches. For stock quantities at a specific branch, see <a href="{% url 'inventory:stock_list' %}">Stock</a>.</p>
+<div class="card card-stat">
+    <table class="table mb-0">
+        <thead><tr><th>Name</th><th>Category</th><th>Supplier</th><th>Cost</th><th>Price</th></tr></thead>
+        <tbody>
+        {% for product in products %}
+        <tr>
+            <td>{{ product.name }}</td>
+            <td>{{ product.category.name }}</td>
+            <td>{{ product.supplier.name }}</td>
+            <td>Ksh. {{ product.cost_price }}</td>
+            <td>Ksh. {{ product.selling_price }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No products found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

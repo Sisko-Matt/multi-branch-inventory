@@ -1,0 +1,25 @@
+{% extends "inventory/base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<h2 class="mb-3">Audit Log</h2>
+<p class="text-muted small">Most recent 200 actions.</p>
+<div class="card card-stat">
+    <table class="table mb-0">
+        <thead>
+        <tr><th>Time</th><th>Action</th><th>Actor</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+        {% for log in logs %}
+        <tr>
+            <td>{{ log.timestamp|date:"Y-m-d H:i" }}</td>
+            <td>{{ log.get_action_display }}</td>
+            <td>{{ log.actor.username|default:"-" }}</td>
+            <td>{{ log.description }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-3">No audit log entries yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

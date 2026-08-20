@@ -1,0 +1,55 @@
+{% extends "inventory/base.html" %}
+{% block title %}Stock Transfers{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Stock Transfers</h2>
+    <a href="{% url 'inventory:transfer_create' %}" class="btn btn-primary">+ New Transfer</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+        <select name="status" class="form-select">
+            <option value="">All statuses</option>
+            {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Apply</button>
+    </div>
+</form>
+
+<div class="card card-stat">
+    <table class="table mb-0">
+        <thead>
+        <tr><th>#</th><th>Product</th><th>From</th><th>To</th><th>Qty</th><th>Status</th><th>Requested By</th><th>Date</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for transfer in transfers %}
+        <tr>
+            <td>{{ transfer.pk }}</td>
+            <td>{{ transfer.product.name }}</td>
+            <td>{{ transfer.source_branch.name }}</td>
+            <td>{{ transfer.destination_branch.name }}</td>
+            <td>{{ transfer.quantity }}</td>
+            <td>
+                <span class="badge badge-status
+                    {% if transfer.status == 'completed' %}bg-success
+                    {% elif transfer.status == 'cancelled' %}bg-secondary
+                    {% elif transfer.status == 'in_transit' %}bg-info text-dark
+                    {% else %}bg-warning text-dark{% endif %}">
+                    {{ transfer.get_status_display }}
+                </span>
+            </td>
+            <td>{{ transfer.requested_by.username }}</td>
+            <td>{{ transfer.date|date:"Y-m-d" }}</td>
+            <td><a href="{% url 'inventory:transfer_detail' transfer.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-3">No transfers found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

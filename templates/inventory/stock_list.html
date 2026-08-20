@@ -1,0 +1,47 @@
+{% extends "inventory/base.html" %}
+{% block title %}Stock{% endblock %}
+{% block content %}
+<h2 class="mb-3">Stock{% if not branches %} - Your Branch{% endif %}</h2>
+
+{% if branches %}
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+        <select name="branch" class="form-select">
+            <option value="">All branches</option>
+            {% for b in branches %}
+            <option value="{{ b.id }}" {% if request.GET.branch == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Apply</button>
+    </div>
+</form>
+{% endif %}
+
+<div class="card card-stat">
+    <table class="table mb-0">
+        <thead>
+        <tr>
+            {% if branches %}<th>Branch</th>{% endif %}
+            <th>Product</th><th>Quantity</th><th>Threshold</th>{% if is_admin %}<th></th>{% endif %}
+        </tr>
+        </thead>
+        <tbody>
+        {% for row in stock_rows %}
+        <tr class="{% if row.is_low_stock %}low-stock-row{% endif %}">
+            {% if branches %}<td>{{ row.branch.name }}</td>{% endif %}
+            <td>{{ row.product.name }}</td>
+            <td>{{ row.quantity }}{% if row.is_low_stock %} <span class="badge bg-warning text-dark badge-status">LOW</span>{% endif %}</td>
+            <td>{{ row.low_stock_threshold }}</td>
+            {% if is_admin %}
+            <td><a href="{% url 'inventory:stock_adjust' row.pk %}" class="btn btn-sm btn-outline-primary">Adjust</a></td>
+            {% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No stock entries found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

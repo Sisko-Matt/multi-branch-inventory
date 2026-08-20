@@ -1,0 +1,101 @@
+{% extends "inventory/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h2 class="mb-4">
+    Dashboard
+    {% if selected_branch %} - {{ selected_branch.name }}{% elif is_global_view %} - All Branches{% endif %}
+</h2>
+
+<form method="get" class="row g-2 mb-4 align-items-end">
+    {% if branches %}
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-0">Branch</label>
+        <select name="branch" class="form-select">
+            <option value="">All branches</option>
+            {% for b in branches %}
+            <option value="{{ b.id }}" {% if selected_branch.id == b.id %}selected{% endif %}>{{ b.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-0">From date</label>
+        <input type="date" name="from_date" value="{{ from_date }}" class="form-control">
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-0">To date</label>
+        <input type="date" name="to_date" value="{{ to_date }}" class="form-control">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a href="{% url 'inventory:dashboard' %}" class="btn btn-outline-secondary">Clear</a>
+    </div>
+</form>
+
+<div class="row g-3 mb-3">
+    <a href="{% url 'inventory:stock_list' %}" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Stock Value</div>
+            <div class="value">Ksh.{{ stock_value }}</div>
+        </div>
+    </a>
+    <a href="{% url 'inventory:stock_list' %}" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Low Stock Items</div>
+            <div class="value text-warning">{{ low_stock_rows|length }}</div>
+        </div>
+    </a>
+    <a href="{% url 'inventory:order_list' %}" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Total Orders</div>
+            <div class="value">{{ total_orders }}</div>
+        </div>
+    </a>
+    <a href="{% url 'inventory:order_list' %}?status=pending" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Pending Orders</div>
+            <div class="value text-warning">{{ pending_orders_count }}</div>
+        </div>
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <a href="{% url 'inventory:order_list' %}?status=completed" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Total Revenue (Completed)</div>
+            <div class="value">Ksh.{{ total_revenue }}</div>
+        </div>
+    </a>
+    <a href="{% url 'inventory:transfer_list' %}?status=pending" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Pending Transfers In</div>
+            <div class="value text-info">{{ pending_transfers_in }}</div>
+        </div>
+    </a>
+    <a href="{% url 'inventory:transfer_list' %}?status=pending" class="col-md-3 col-sm-6 text-decoration-none">
+        <div class="card card-stat p-3 card-stat-link">
+            <div class="text-muted small">Pending Transfers Out</div>
+            <div class="value text-info">{{ pending_transfers_out }}</div>
+        </div>
+    </a>
+</div>
+
+{% if low_stock_rows %}
+<h5 class="mb-2">Low Stock</h5>
+<div class="card card-stat mb-4">
+    <table class="table mb-0">
+        <thead><tr>{% if branches %}<th>Branch</th>{% endif %}<th>Product</th><th>Quantity</th><th>Threshold</th></tr></thead>
+        <tbody>
+        {% for row in low_stock_rows %}
+        <tr class="low-stock-row">
+            {% if branches %}<td>{{ row.branch.name }}</td>{% endif %}
+            <td>{{ row.product.name }}</td>
+            <td>{{ row.quantity }}</td>
+            <td>{{ row.low_stock_threshold }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}
