@@ -7,12 +7,18 @@
 </div>
 <div class="card card-stat">
     <table class="table mb-0">
-        <thead><tr><th>Name</th></tr></thead>
+        <thead><tr><th>Name</th><th></th></tr></thead>
         <tbody>
         {% for category in categories %}
-        <tr><td>{{ category.name }}</td></tr>
+        <tr>
+            <td>{{ category.name }}</td>
+            <td>
+                <a href="{% url 'inventory:category_edit' category.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a href="{% url 'inventory:category_delete' category.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+            </td>
+        </tr>
         {% empty %}
-        <tr><td class="text-center text-muted py-3">No categories found.</td></tr>
+        <tr><td colspan="2" class="text-center text-muted py-3">No categories found.</td></tr>
         {% endfor %}
         </tbody>
     </table>
