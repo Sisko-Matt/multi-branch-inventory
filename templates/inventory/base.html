@@ -31,6 +31,7 @@
                 <li class="nav-item"><a class="nav-link" href="{% url 'inventory:dashboard' %}">Dashboard</a></li>
                 {% if is_admin %}
                 <li class="nav-item"><a class="nav-link" href="{% url 'inventory:branch_list' %}">Branches</a></li>
+                <li class="nav-item"><a class="nav-link" href="{% url 'inventory:staff_list' %}">Sales Staff</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'inventory:product_list' %}">Products</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'inventory:category_list' %}">Categories</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'inventory:supplier_list' %}">Suppliers</a></li>

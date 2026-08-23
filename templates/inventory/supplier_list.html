@@ -7,7 +7,7 @@
 </div>
 <div class="card card-stat">
     <table class="table mb-0">
-        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th></tr></thead>
+        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th></th></tr></thead>
         <tbody>
         {% for supplier in suppliers %}
         <tr>
@@ -15,9 +15,13 @@
             <td>{{ supplier.phone_number }}</td>
             <td>{{ supplier.email }}</td>
             <td>{{ supplier.address }}</td>
+            <td>
+                <a href="{% url 'inventory:supplier_edit' supplier.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a href="{% url 'inventory:supplier_delete' supplier.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+            </td>
         </tr>
         {% empty %}
-        <tr><td colspan="4" class="text-center text-muted py-3">No suppliers found.</td></tr>
+        <tr><td colspan="5" class="text-center text-muted py-3">No suppliers found.</td></tr>
         {% endfor %}
         </tbody>
     </table>

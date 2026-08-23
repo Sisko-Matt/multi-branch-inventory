@@ -2,20 +2,22 @@ import csv
 import datetime
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError, PermissionDenied
-from django.db.models import Sum, F, Q
+from django.db.models import Sum, F, Q, ProtectedError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .decorators import admin_required, is_admin_user, branch_scoped_queryset, require_branch_access
+from .decorators import admin_required, is_admin_user, branch_scoped_queryset, require_branch_access, SALES_STAFF_GROUP_NAME
 from .forms import (
     BranchForm, CategoryForm, SupplierForm, ProductForm, OrderForm, OrderItemFormSet,
-    StockTransferForm, BranchStockAdjustForm,
+    StockTransferForm, BranchStockAdjustForm, BranchStockCreateForm, SalesStaffCreateForm,
 )
 from .models import (
     Branch, Category, Supplier, Product, BranchStock, Order, OrderItem,
-    StockTransfer, AuditLog, Notification, PriceOverrideLog, get_user_branch,
+    StockTransfer, AuditLog, Notification, PriceOverrideLog, StaffBranch, get_user_branch,
 )
 
 
@@ -132,6 +134,88 @@ def branch_create(request):
     return render(request, "inventory/branch_form.html", {"form": form, "title": "Add Branch"})
 
 
+@admin_required
+def branch_edit(request, pk):
+    branch = get_object_or_404(Branch, pk=pk)
+    if request.method == "POST":
+        form = BranchForm(request.POST, instance=branch)
+        if form.is_valid():
+            form.save()
+            return redirect("inventory:branch_list")
+    else:
+        form = BranchForm(instance=branch)
+    return render(request, "inventory/branch_form.html", {"form": form, "title": f"Edit {branch.name}"})
+
+
+@admin_required
+def branch_delete(request, pk):
+    branch = get_object_or_404(Branch, pk=pk)
+    if request.method == "POST":
+        try:
+            branch.delete()
+            messages.success(request, f"Branch '{branch.name}' deleted.")
+        except ProtectedError:
+            messages.error(
+                request,
+                f"Can't delete '{branch.name}' - it still has staff, stock, orders, or "
+                f"transfers linked to it. Remove those first.",
+            )
+        return redirect("inventory:branch_list")
+    return render(request, "inventory/confirm_delete.html", {
+        "object": branch, "object_type": "branch", "cancel_url": "inventory:branch_list",
+    })
+
+
+# ------------------------------------------------------------ Sales Staff (Admin)
+
+@admin_required
+def staff_list(request):
+    staff_rows = StaffBranch.objects.select_related("user", "branch").order_by("branch__name", "user__username")
+    return render(request, "inventory/staff_list.html", {"staff_rows": staff_rows})
+
+
+@admin_required
+def staff_create(request):
+    """Creates a Sales Staff login in one step: the User account, adding
+    them to the 'Sales Staff' group, and assigning their branch - the
+    three things that previously had to be done separately in Django
+    admin (and were easy to miss a step of, which is exactly what
+    produces a blank 403 on first login: a User with no group and/or no
+    branch assignment)."""
+    if request.method == "POST":
+        form = SalesStaffCreateForm(request.POST)
+        if form.is_valid():
+            User = get_user_model()
+            user = User.objects.create_user(
+                username=form.cleaned_data["username"],
+                password=form.cleaned_data["password"],
+            )
+            sales_group, _ = Group.objects.get_or_create(name=SALES_STAFF_GROUP_NAME)
+            user.groups.add(sales_group)
+            StaffBranch.objects.create(user=user, branch=form.cleaned_data["branch"])
+            messages.success(
+                request,
+                f"Sales Staff account '{user.username}' created at {form.cleaned_data['branch'].name}.",
+            )
+            return redirect("inventory:staff_list")
+    else:
+        form = SalesStaffCreateForm()
+    return render(request, "inventory/staff_form.html", {"form": form, "title": "Add Sales Staff"})
+
+
+@admin_required
+def staff_delete(request, pk):
+    staff_row = get_object_or_404(StaffBranch.objects.select_related("user", "branch"), pk=pk)
+    if request.method == "POST":
+        username = staff_row.user.username
+        staff_row.user.delete()  # cascades to StaffBranch (OneToOne, on_delete=CASCADE)
+        messages.success(request, f"Sales Staff account '{username}' removed.")
+        return redirect("inventory:staff_list")
+    return render(request, "inventory/confirm_delete.html", {
+        "object": staff_row, "object_type": "sales staff account", "cancel_url": "inventory:staff_list",
+    })
+
+
 # ---------------------------------------------------------- Products (Admin)
 
 @admin_required
@@ -153,10 +237,51 @@ def product_create(request):
                     selling_price_at_override=product.selling_price,
                 )
                 messages.warning(request, f"Saved '{product.name}' with a below-cost selling price. This override was logged.")
+            messages.success(request, f"Product '{product.name}' created. Now add its starting stock on the Stock page.")
             return redirect("inventory:product_list")
     else:
         form = ProductForm()
     return render(request, "inventory/product_form.html", {"form": form, "title": "Add Product"})
+
+
+@admin_required
+def product_edit(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    if request.method == "POST":
+        form = ProductForm(request.POST, instance=product)
+        if form.is_valid():
+            is_override = form.is_price_override
+            product = form.save()
+            if is_override:
+                PriceOverrideLog.objects.create(
+                    product=product, staff=request.user,
+                    cost_price_at_override=product.cost_price,
+                    selling_price_at_override=product.selling_price,
+                )
+                messages.warning(request, f"Saved '{product.name}' with a below-cost selling price. This override was logged.")
+            return redirect("inventory:product_list")
+    else:
+        form = ProductForm(instance=product)
+    return render(request, "inventory/product_form.html", {"form": form, "title": f"Edit {product.name}"})
+
+
+@admin_required
+def product_delete(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    if request.method == "POST":
+        try:
+            product.delete()
+            messages.success(request, f"Product '{product.name}' deleted.")
+        except ProtectedError:
+            messages.error(
+                request,
+                f"Can't delete '{product.name}' - it still has stock, orders, or transfers "
+                f"linked to it. Remove those first.",
+            )
+        return redirect("inventory:product_list")
+    return render(request, "inventory/confirm_delete.html", {
+        "object": product, "object_type": "product", "cancel_url": "inventory:product_list",
+    })
 
 
 @admin_required
@@ -177,6 +302,34 @@ def category_create(request):
 
 
 @admin_required
+def category_edit(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+    if request.method == "POST":
+        form = CategoryForm(request.POST, instance=category)
+        if form.is_valid():
+            form.save()
+            return redirect("inventory:category_list")
+    else:
+        form = CategoryForm(instance=category)
+    return render(request, "inventory/category_form.html", {"form": form, "title": f"Edit {category.name}"})
+
+
+@admin_required
+def category_delete(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+    if request.method == "POST":
+        try:
+            category.delete()
+            messages.success(request, f"Category '{category.name}' deleted.")
+        except ProtectedError:
+            messages.error(request, f"Can't delete '{category.name}' - it still has products in it.")
+        return redirect("inventory:category_list")
+    return render(request, "inventory/confirm_delete.html", {
+        "object": category, "object_type": "category", "cancel_url": "inventory:category_list",
+    })
+
+
+@admin_required
 def supplier_list(request):
     return render(request, "inventory/supplier_list.html", {"suppliers": Supplier.objects.all()})
 
@@ -191,6 +344,34 @@ def supplier_create(request):
     else:
         form = SupplierForm()
     return render(request, "inventory/supplier_form.html", {"form": form, "title": "Add Supplier"})
+
+
+@admin_required
+def supplier_edit(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    if request.method == "POST":
+        form = SupplierForm(request.POST, instance=supplier)
+        if form.is_valid():
+            form.save()
+            return redirect("inventory:supplier_list")
+    else:
+        form = SupplierForm(instance=supplier)
+    return render(request, "inventory/supplier_form.html", {"form": form, "title": f"Edit {supplier.name}"})
+
+
+@admin_required
+def supplier_delete(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    if request.method == "POST":
+        try:
+            supplier.delete()
+            messages.success(request, f"Supplier '{supplier.name}' deleted.")
+        except ProtectedError:
+            messages.error(request, f"Can't delete '{supplier.name}' - it still supplies products.")
+        return redirect("inventory:supplier_list")
+    return render(request, "inventory/confirm_delete.html", {
+        "object": supplier, "object_type": "supplier", "cancel_url": "inventory:supplier_list",
+    })
 
 
 # --------------------------------------------------------------- Branch Stock
@@ -209,6 +390,36 @@ def stock_list(request):
         "stock_rows": stock,
         "branches": Branch.objects.all() if is_admin_user(request.user) else None,
     })
+
+
+@admin_required
+def stock_create(request):
+    """Registers the first stock entry for a (branch, product) pair -
+    the step that was missing entirely. Without this, a newly-added
+    product has no BranchStock row anywhere, and every order/transfer
+    against it fails as 'insufficient stock' with no way to fix it
+    through the app, since stock_adjust below only ever edits a row
+    that already exists."""
+    if request.method == "POST":
+        form = BranchStockCreateForm(request.POST)
+        if form.is_valid():
+            stock_row = form.save()
+            AuditLog.log(
+                actor=request.user, action=AuditLog.ACTION_STOCK_ADJUSTED,
+                description=(
+                    f"Stock entry created for {stock_row.product.name} at "
+                    f"{stock_row.branch.name}: starting quantity {stock_row.quantity}."
+                ),
+                obj=stock_row,
+            )
+            messages.success(
+                request,
+                f"Stock registered: {stock_row.product.name} at {stock_row.branch.name} = {stock_row.quantity}.",
+            )
+            return redirect("inventory:stock_list")
+    else:
+        form = BranchStockCreateForm()
+    return render(request, "inventory/stock_create_form.html", {"form": form})
 
 
 @admin_required
@@ -256,10 +467,13 @@ def order_list(request):
 @login_required
 def order_create(request):
     user_branch = get_user_branch(request.user)
-    if user_branch is None and not is_admin_user(request.user):
-        raise PermissionDenied
+    admin = is_admin_user(request.user)
+    if user_branch is None and not admin:
+        raise PermissionDenied(
+            "Your account isn't assigned to a branch yet. Contact an Admin to get set up."
+        )
     if request.method == "POST":
-        order_form = OrderForm(request.POST)
+        order_form = OrderForm(request.POST, user_branch=user_branch, is_admin=admin)
         formset = OrderItemFormSet(request.POST)
         if order_form.is_valid() and formset.is_valid():
             has_item = any(
@@ -271,12 +485,8 @@ def order_create(request):
             else:
                 order = order_form.save(commit=False)
                 order.staff = request.user
-                # Admins creating an order need a branch too - default to
-                # the first branch if they somehow have none selected;
-                # in practice the order form for admins would include a
-                # branch selector (kept out of this minimal template pass
-                # for brevity, but the model/view already support it).
-                order.branch = user_branch or Branch.objects.first()
+                if not admin:
+                    order.branch = user_branch
                 order.save()
                 for item_form in formset.forms:
                     if not item_form.cleaned_data or item_form.cleaned_data.get("DELETE", False):
@@ -292,7 +502,7 @@ def order_create(request):
                 messages.success(request, f"Order #{order.pk} created as Pending.")
                 return redirect("inventory:order_list")
     else:
-        order_form = OrderForm()
+        order_form = OrderForm(user_branch=user_branch, is_admin=admin)
         formset = OrderItemFormSet()
     return render(request, "inventory/order_form.html", {"order_form": order_form, "formset": formset})
 
@@ -349,8 +559,10 @@ def transfer_list(request):
 
 @login_required
 def transfer_create(request):
+    user_branch = get_user_branch(request.user)
+    admin = is_admin_user(request.user)
     if request.method == "POST":
-        form = StockTransferForm(request.POST)
+        form = StockTransferForm(request.POST, user_branch=user_branch, is_admin=admin)
         if form.is_valid():
             transfer = form.save(commit=False)
             transfer.requested_by = request.user
@@ -358,10 +570,7 @@ def transfer_create(request):
             messages.success(request, f"Transfer #{transfer.pk} created as Pending.")
             return redirect("inventory:transfer_list")
     else:
-        form = StockTransferForm()
-        user_branch = get_user_branch(request.user)
-        if user_branch is not None:
-            form.fields["source_branch"].initial = user_branch
+        form = StockTransferForm(user_branch=user_branch, is_admin=admin)
     return render(request, "inventory/transfer_form.html", {"form": form})
 
 

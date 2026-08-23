@@ -7,16 +7,20 @@
 </div>
 <div class="card card-stat">
     <table class="table mb-0">
-        <thead><tr><th>Name</th><th>Location</th><th>Phone</th></tr></thead>
+        <thead><tr><th>Name</th><th>Location</th><th>Phone</th><th></th></tr></thead>
         <tbody>
         {% for branch in branches %}
         <tr>
             <td>{{ branch.name }}</td>
             <td>{{ branch.location }}</td>
             <td>{{ branch.phone }}</td>
+            <td>
+                <a href="{% url 'inventory:branch_edit' branch.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a href="{% url 'inventory:branch_delete' branch.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+            </td>
         </tr>
         {% empty %}
-        <tr><td colspan="3" class="text-center text-muted py-3">No branches found.</td></tr>
+        <tr><td colspan="4" class="text-center text-muted py-3">No branches found.</td></tr>
         {% endfor %}
         </tbody>
     </table>

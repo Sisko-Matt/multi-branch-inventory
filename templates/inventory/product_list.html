@@ -5,10 +5,10 @@
     <h2>Products</h2>
     <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ Add Product</a>
 </div>
-<p class="text-muted small">This is the shared product catalog across all branches. For stock quantities at a specific branch, see <a href="{% url 'inventory:stock_list' %}">Stock</a>.</p>
+<p class="text-muted small">This is the shared product catalog across all branches. After adding a product, register its starting stock on the <a href="{% url 'inventory:stock_list' %}">Stock</a> page.</p>
 <div class="card card-stat">
     <table class="table mb-0">
-        <thead><tr><th>Name</th><th>Category</th><th>Supplier</th><th>Cost</th><th>Price</th></tr></thead>
+        <thead><tr><th>Name</th><th>Category</th><th>Supplier</th><th>Cost</th><th>Price</th><th></th></tr></thead>
         <tbody>
         {% for product in products %}
         <tr>
@@ -17,9 +17,13 @@
             <td>{{ product.supplier.name }}</td>
             <td>Ksh. {{ product.cost_price }}</td>
             <td>Ksh. {{ product.selling_price }}</td>
+            <td>
+                <a href="{% url 'inventory:product_edit' product.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a href="{% url 'inventory:product_delete' product.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+            </td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="text-center text-muted py-3">No products found.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-3">No products found.</td></tr>
         {% endfor %}
         </tbody>
     </table>

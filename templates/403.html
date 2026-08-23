@@ -1,0 +1,24 @@
+{% extends "inventory/base.html" %}
+{% block title %}Access Denied{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6">
+        <div class="card card-stat p-4 text-center">
+            <h2 class="text-danger mb-3">🚫 Access Denied</h2>
+            <p class="mb-3">
+                {% if exception %}{{ exception }}{% else %}You don't have permission to view this page.{% endif %}
+            </p>
+            <p class="text-muted small mb-3">
+                If you're a Sales Staff member and just got set up, make sure an Admin has added
+                you via the Sales Staff page (not just created your account in Django admin) - a
+                login needs both a "Sales Staff" group membership and a branch assignment to work.
+            </p>
+            {% if user.is_authenticated %}
+            <a href="{% url 'inventory:post_login_redirect' %}" class="btn btn-primary">Back to Home</a>
+            {% else %}
+            <a href="{% url 'inventory:login' %}" class="btn btn-primary">Go to Login</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

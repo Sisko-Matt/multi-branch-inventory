@@ -12,17 +12,30 @@ urlpatterns = [
 
     path("branches/", views.branch_list, name="branch_list"),
     path("branches/add/", views.branch_create, name="branch_create"),
+    path("branches/<int:pk>/edit/", views.branch_edit, name="branch_edit"),
+    path("branches/<int:pk>/delete/", views.branch_delete, name="branch_delete"),
+
+    path("staff/", views.staff_list, name="staff_list"),
+    path("staff/add/", views.staff_create, name="staff_create"),
+    path("staff/<int:pk>/delete/", views.staff_delete, name="staff_delete"),
 
     path("products/", views.product_list, name="product_list"),
     path("products/add/", views.product_create, name="product_create"),
+    path("products/<int:pk>/edit/", views.product_edit, name="product_edit"),
+    path("products/<int:pk>/delete/", views.product_delete, name="product_delete"),
 
     path("categories/", views.category_list, name="category_list"),
     path("categories/add/", views.category_create, name="category_create"),
+    path("categories/<int:pk>/edit/", views.category_edit, name="category_edit"),
+    path("categories/<int:pk>/delete/", views.category_delete, name="category_delete"),
 
     path("suppliers/", views.supplier_list, name="supplier_list"),
     path("suppliers/add/", views.supplier_create, name="supplier_create"),
+    path("suppliers/<int:pk>/edit/", views.supplier_edit, name="supplier_edit"),
+    path("suppliers/<int:pk>/delete/", views.supplier_delete, name="supplier_delete"),
 
     path("stock/", views.stock_list, name="stock_list"),
+    path("stock/add/", views.stock_create, name="stock_create"),
     path("stock/<int:pk>/adjust/", views.stock_adjust, name="stock_adjust"),
 
     path("orders/", views.order_list, name="order_list"),
